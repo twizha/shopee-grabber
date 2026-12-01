@@ -4,7 +4,7 @@ A mobile-friendly web app where you paste a Shopee product/video URL, attempt to
 
 ## Important limitation
 
-Shopee does not consistently expose product videos in the public HTML response. This project scans the public page HTML and embedded structured data for Shopee-hosted MP4 links. It does **not** log into Shopee, bypass access controls, or guarantee extraction from every product/reel. If Shopee only loads the video inside its app or behind a session, the app will explain that it could not find a public video URL. The app also accepts a direct Shopee CDN video URL when you have one.
+Shopee does not consistently expose product videos in the public HTML response. This project scans the public page HTML and embedded structured data for Shopee-hosted MP4 links. It does **not** log into Shopee, bypass access controls, or guarantee extraction from every product/reel. If Shopee only loads the video inside its app or behind a session, the app will explain that it could not find a public video URL. The app also accepts a direct Shopee CDN video URL when you have one. Philippine Shopee app video-share short links such as `https://ph.shp.ee/...` are accepted: the server follows their redirects to Shopee Video share pages (typically `sv.shopee.ph/share-video/...`) before scanning the resulting page for media URLs. The short-link redirect can be resolved even when Shopee does not expose the underlying MP4 in its public HTML; in that case the app reports that the reel was recognized but its media URL was not publicly available.
 
 The generated caption is a local template based on the product title/description. It is not an official Shopee caption and does not use an AI API. Edit it before posting.
 

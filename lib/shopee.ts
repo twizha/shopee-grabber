@@ -14,9 +14,15 @@ const SHOPEE_DOMAINS = [
   'shopee.com.co', 'shopee.pl', 'shopee.es', 'shopee.kr'
 ];
 
+// Shopee app share links in the Philippines use ph.shp.ee short URLs.
+// The short link redirects to sv.shopee.ph/share-video/<opaque-id>.
+const SHOPEE_SHORT_DOMAINS = ['shp.ee'];
+
 function hostAllowed(host: string) {
   const h = host.toLowerCase();
-  return SHOPEE_DOMAINS.some(d => h === d || h.endsWith(`.${d}`)) || h === 'susercontent.com' || h.endsWith('.susercontent.com');
+  return SHOPEE_DOMAINS.some(d => h === d || h.endsWith(`.${d}`))
+    || SHOPEE_SHORT_DOMAINS.some(d => h === d || h.endsWith(`.${d}`))
+    || h === 'susercontent.com' || h.endsWith('.susercontent.com');
 }
 
 export function parseSafeUrl(raw: string): URL {
@@ -143,13 +149,18 @@ export async function extractShopee(raw: string): Promise<Extracted> {
     try { texts.title = decodeURIComponent(slug.replace(/[-_]/g, ' ')).slice(0, 180); }
     catch { texts.title = slug.replace(/[-_]/g, ' ').slice(0, 180); }
   }
+  const isShareVideo = /\/share-video\//i.test(final.pathname) || final.hostname.toLowerCase().startsWith('sv.');
   return {
     inputUrl: raw,
     finalUrl: final.toString(),
-    title: texts.title || 'Shopee product',
+    title: texts.title || (isShareVideo ? 'Shopee Video' : 'Shopee product'),
     description: texts.description || '',
     imageUrl: texts.image || '',
     videoUrls: [...videos].slice(0, 8),
-    note: videos.size ? 'Found video media links in the page data.' : 'Shopee did not expose a video link in the public page response. Try opening the product/reel in Shopee and pasting a direct video link if available.'
+    note: videos.size
+      ? 'Found video media links in the page data.'
+      : isShareVideo
+        ? 'Shopee reel link recognized and redirected to its video share page, but Shopee did not expose the actual MP4 in the public page response. The video may be loaded by the Shopee app or require a Shopee session.'
+        : 'Shopee did not expose a video link in the public page response. Try opening the product/reel in Shopee and pasting a direct video link if available.'
   };
 }
