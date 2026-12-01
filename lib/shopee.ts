@@ -103,6 +103,39 @@ function extractVideoCandidates(html: string) {
   return [...found];
 }
 
+// Match the original Fetchr downloader's source preference:
+// for the same /mms/<asset-id>, try the numbered MP4 first and keep
+// the `.default.mp4` rendition as a fallback. The original downloader
+// did not strip watermarks; it simply preferred this source variant.
+function mediaAssetKey(raw: string) {
+  try {
+    const url = new URL(raw);
+    const match = url.pathname.match(/\/mms\/([^./]+)/i);
+    return match?.[1] || `${url.hostname}${url.pathname.replace(/\.default\.mp4$/i, '.mp4')}`;
+  } catch {
+    return raw;
+  }
+}
+
+function preferOriginalVariants(urls: string[]) {
+  const groups = new Map<string, string[]>();
+  for (const url of urls) {
+    const key = mediaAssetKey(url);
+    const group = groups.get(key) || [];
+    if (!group.includes(url)) group.push(url);
+    groups.set(key, group);
+  }
+
+  const ordered: string[] = [];
+  for (const group of groups.values()) {
+    // This is the same ordering used by the legacy Python downloader:
+    // numbered MP4 first; `.default.mp4` last as a fallback.
+    group.sort((a, b) => Number(/\.default\.mp4(?:[?#]|$)/i.test(a)) - Number(/\.default\.mp4(?:[?#]|$)/i.test(b)));
+    ordered.push(...group);
+  }
+  return ordered;
+}
+
 export async function extractShopee(raw: string): Promise<Extracted> {
   const initial = parseSafeUrl(raw);
   const isDirectMedia = initial.hostname.toLowerCase().endsWith('susercontent.com') && (/\.mp4$/i.test(initial.pathname) || /\/mms\//i.test(initial.pathname));
@@ -156,9 +189,9 @@ export async function extractShopee(raw: string): Promise<Extracted> {
     title: texts.title || (isShareVideo ? 'Shopee Video' : 'Shopee product'),
     description: texts.description || '',
     imageUrl: texts.image || '',
-    videoUrls: [...videos].slice(0, 8),
+    videoUrls: preferOriginalVariants([...videos]).slice(0, 8),
     note: videos.size
-      ? 'Found video media links in the page data.'
+      ? 'Found video media links in the page data. Fetchr prioritizes numbered MP4 variants first and keeps .default.mp4 variants as fallbacks, matching the original Fetchr downloader.'
       : isShareVideo
         ? 'Shopee reel link recognized and redirected to its video share page, but Shopee did not expose the actual MP4 in the public page response. The video may be loaded by the Shopee app or require a Shopee session.'
         : 'Shopee did not expose a video link in the public page response. Try opening the product/reel in Shopee and pasting a direct video link if available.'
